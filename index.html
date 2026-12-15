@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lagos to Ibadan bus booking</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 420px; margin: 2rem auto; padding: 0 1rem; color: #1c2b33; }
+    #seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 1rem 0; }
+    button { padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid #14735a; background: white; cursor: pointer; }
+    button.selected, #book { background: #14735a; color: white; }
+    button:disabled { background: #e3e6e8; border-color: #e3e6e8; color: #5f6b72; cursor: not-allowed; }
+    label { display: block; margin: 12px 0; }
+    input { display: block; width: 100%; box-sizing: border-box; padding: 10px; margin-top: 4px; font-size: 1rem; }
+    #book { width: 100%; }
+  </style>
+</head>
+<body>
+  <h1>Lagos to Ibadan</h1>
+  <p>Departs 08:00. Pick a free seat.</p>
+
+  <div id="seats"></div>
+
+  <form id="form">
+    <p id="chosen">No seat chosen</p>
+    <label>Name
+      <input id="name" required minlength="2" maxlength="60">
+    </label>
+    <label>Phone number
+      <input id="phone" type="tel" required placeholder="08012345678">
+    </label>
+    <button id="book">Book seat</button>
+  </form>
+  <p id="message" role="status"></p>
+
+  <script>
+    const seatsBox = document.getElementById("seats");
+    const chosen = document.getElementById("chosen");
+    const message = document.getElementById("message");
+    const form = document.getElementById("form");
+    let selected = null;
+
+    // Get the seats from the server and draw a button for each one
+    async function loadSeats() {
+      const response = await fetch("/api/seats");
+      const seats = await response.json();
+      seatsBox.replaceChildren();
+      for (const { seat, free } of seats) {
+        if (!free && seat === selected) selected = null;
+        const button = document.createElement("button");
+        button.textContent = free ? `Seat ${seat}` : `${seat} taken`;
+        button.disabled = !free;
+        if (seat === selected) button.className = "selected";
+        button.onclick = () => { selected = seat; loadSeats(); };
+        seatsBox.append(button);
+      }
+      chosen.textContent = selected ? `Seat ${selected} chosen` : "No seat chosen";
+    }
+
+   // Send the booking to the server
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (!selected) {
+        message.textContent = "Please choose a seat first.";
+        return;
+      }
+      try {
+        const response = await fetch("/api/bookings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            seat: selected,
+            name: document.getElementById("name").value,
+            phone: document.getElementById("phone").value,
+          }),
+        });
+        const data = await response.json();
+        if (response.ok) {
+          message.textContent = data.message;
+          selected = null;
+          form.reset();
+        } else if (response.status === 409) {
+          message.textContent = data.detail;
+        } else {
+          message.textContent = "Check your name and phone number (10 to 15 digits, no spaces).";
+        }
+        await loadSeats();
+      } catch {
+        message.textContent = "Could not reach the server. Please try again.";
+      }
+    };
+
+    loadSeats();
+  </script>
+</body>
+</html>  
