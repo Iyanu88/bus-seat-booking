@@ -5,6 +5,7 @@ from threading import Lock
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 FILE = Path("bookings.json")
@@ -61,3 +62,9 @@ def book_seat(booking: Booking):
         bookings[key] = {"name": booking.name, "phone": booking.phone}
         save_bookings(bookings)
     return {"message": f"Seat {booking.seat} is booked for {booking.name}."}
+
+
+# Show the booking page
+@app.get("/")
+def home():
+    return FileResponse(Path(__file__).with_name("index.html"))
